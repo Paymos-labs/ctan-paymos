@@ -1,0 +1,1323 @@
+%%
+%% This is file `paymos.sty'.
+%%
+%% Official Paymos LaTeX2e package for crypto invoice payment blocks,
+%% validated currency amounts, asset/network badges, and HTTPS checkout links.
+%%
+%% Copyright (C) 2026 Paymos Labs
+%% Maintainer: Paymos Labs <alex@paymos.io>
+%% Support:    support@paymos.io
+%% Home page:  https://paymos.io
+%% Repository: https://github.com/Paymos-labs/ctan-paymos
+%%
+%% This work may be distributed and/or modified under the conditions of
+%% the LaTeX Project Public License (LPPL), either version 1.3c of this
+%% license or (at your option) any later version. The latest version of
+%% this license is in:
+%%   https://www.latex-project.org/lppl.txt
+%% and version 1.3c or later is part of all distributions of LaTeX
+%% version 2008 or later.
+%%
+%% This work has the LPPL maintenance status `maintained'.
+%%
+%% The Current Maintainer of this work is Paymos Labs <alex@paymos.io>.
+%%
+%% This work consists of the files README.md, LICENSE, CHANGELOG.md,
+%% paymos.sty, and paymos.tex, and the derived file paymos.pdf.
+%%
+
+\NeedsTeXFormat{LaTeX2e}[2022-06-01]
+\ProvidesPackage{paymos}[2026/12/13 v1.0.0 Paymos crypto invoice payment blocks and badges]
+
+\ExplSyntaxOn
+
+%% -------------------------------------------------------------------------
+%% Internal Error & Optional Package Detection Helpers
+%% -------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__paymos_error:nn #1#2
+  {
+    \PackageError { paymos } { #1 } { #2 }
+  }
+\cs_generate_variant:Nn \__paymos_error:nn { ee }
+\cs_generate_variant:Nn \str_lowercase:n { V }
+
+\cs_new_protected:Npn \__paymos_if_xcolor:TF #1#2
+  {
+    \@ifpackageloaded { xcolor } { #1 } { #2 }
+  }
+
+\cs_new_protected:Npn \__paymos_if_hyperref:TF #1#2
+  {
+    \@ifpackageloaded { hyperref } { #1 } { #2 }
+  }
+
+\cs_new_protected:Npn \__paymos_if_qrcode:TF #1#2
+  {
+    \@ifpackageloaded { qrcode } { #1 } { #2 }
+  }
+
+%% Normalize catcodes before reading literal URL or invoice-ID arguments so
+%% RFC 3986 percent-encoding (%20, %3A), fragments (#pay), and _, &, ~, $, ^
+%% are captured verbatim without comment truncation or ## parameter doubling.
+\cs_new_protected:Npn \__paymos_set_literal_catcodes:
+  {
+    \char_set_catcode_other:N \%
+    \char_set_catcode_other:N \#
+    \char_set_catcode_other:N \_
+    \char_set_catcode_other:N \&
+    \char_set_catcode_other:N \~
+    \char_set_catcode_other:N \$
+    \char_set_catcode_other:N \^
+  }
+
+%% Capture a braced argument under literal catcodes while skipping normal
+%% spaces and TeX % line-continuation comments BEFORE the opening `{`.
+\cs_new_protected:Npn \__paymos_grab_literal_arg:N #1
+  {
+    \peek_meaning_ignore_spaces:NTF \c_group_begin_token
+      {
+        \group_begin:
+          \__paymos_set_literal_catcodes:
+          #1
+      }
+      {
+        \group_begin:
+          \__paymos_set_literal_catcodes:
+          #1
+      }
+  }
+
+%% Normalize any catcode-6 parameter token `#` (e.g. from \footnote, \parbox,
+%% or \newcommand wrappers) to a single catcode-12 `#` before string conversion.
+\cs_new_protected:Npn \__paymos_to_clean_str:Nn #1#2
+  {
+    \tl_set:Nn \l__paymos_tmpa_tl {#2}
+    \regex_replace_all:nnN { \cP\# } { \cO\# } \l__paymos_tmpa_tl
+    \str_set:Nx #1 { \tl_to_str:V \l__paymos_tmpa_tl }
+  }
+
+%% -------------------------------------------------------------------------
+%% Canonical Paymos Currency, Asset, and Network Tables
+%% -------------------------------------------------------------------------
+
+%% 45 supported ISO 4217 fiat invoicing currencies + 5 crypto settlement assets
+%% mapped to their exact permitted decimal precision.
+\prop_const_from_keyval:Nn \c__paymos_currency_decimals_prop
+  {
+    % Zero-decimal ISO 4217 fiat currencies (4)
+    JPY = 0 , KRW = 0 , VND = 0 , CLP = 0 ,
+    % Three-decimal ISO 4217 fiat currencies (2)
+    BHD = 3 , KWD = 3 ,
+    % Two-decimal ISO 4217 fiat currencies (39)
+    USD = 2 , EUR = 2 , GBP = 2 , CHF = 2 , CAD = 2 , AUD = 2 , NZD = 2 ,
+    PLN = 2 , CZK = 2 , DKK = 2 , SEK = 2 , NOK = 2 , HUF = 2 ,
+    RUB = 2 , UAH = 2 , GEL = 2 ,
+    CNY = 2 , HKD = 2 , INR = 2 , IDR = 2 , MYR = 2 , PHP = 2 , THB = 2 ,
+    PKR = 2 , SGD = 2 ,
+    BRL = 2 , MXN = 2 , ARS = 2 ,
+    TRY = 2 , AED = 2 , ILS = 2 , NGN = 2 , ZAR = 2 ,
+    BDT = 2 , BMD = 2 , LKR = 2 , MMK = 2 , SAR = 2 , TWD = 2 ,
+    % Four supported stablecoins (2 decimals)
+    USDT = 2 , USDC = 2 , USD1 = 2 , DAI = 2 ,
+    % One supported gold-backed real-world asset (6 decimals)
+    XAUT = 6
+  }
+
+%% Five supported Paymos settlement assets (4 stablecoins + gold-backed XAUT)
+\prop_const_from_keyval:Nn \c__paymos_token_networks_prop
+  {
+    USDT = { Tron, Ethereum, BSC, Polygon, Arbitrum, Optimism, TON, Avalanche, Solana, NEAR, Plasma } ,
+    USDC = { Ethereum, BSC, Polygon, Arbitrum, Optimism, Base, Avalanche, Solana, NEAR, Sui } ,
+    USD1 = { Ethereum, Solana } ,
+    DAI  = { Ethereum } ,
+    XAUT = { Ethereum }
+  }
+
+%% Thirteen supported Paymos mainnet deposit networks (human names + Merchant API codes)
+\prop_const_from_keyval:Nn \c__paymos_network_canonical_prop
+  {
+    tron              = Tron ,
+    trc20             = Tron ,
+    ethereum          = Ethereum ,
+    erc20             = Ethereum ,
+    bsc               = BSC ,
+    bep20             = BSC ,
+    bnb               = BSC ,
+    bnb~smart~chain   = BSC ,
+    polygon           = Polygon ,
+    arbitrum          = Arbitrum ,
+    optimism          = Optimism ,
+    base              = Base ,
+    ton               = TON ,
+    avalanche         = Avalanche ,
+    avax              = Avalanche ,
+    solana            = Solana ,
+    sol               = Solana ,
+    near              = NEAR ,
+    plasma            = Plasma ,
+    sui               = Sui
+  }
+
+%% -------------------------------------------------------------------------
+%% Precompiled Regular Expressions for Strict Fail-Closed Validation
+%% -------------------------------------------------------------------------
+
+\regex_const:Nn \c__paymos_amt_zero_regex
+  { \A ( 0 | [1-9][0-9]{0,11} ) \Z }
+
+\regex_const:Nn \c__paymos_amt_two_regex
+  { \A ( 0 | [1-9][0-9]{0,11} ) ( \. [0-9]{1,2} )? \Z }
+
+\regex_const:Nn \c__paymos_amt_three_regex
+  { \A ( 0 | [1-9][0-9]{0,11} ) ( \. [0-9]{1,3} )? \Z }
+
+\regex_const:Nn \c__paymos_amt_six_regex
+  { \A ( 0 | [1-9][0-9]{0,11} ) ( \. [0-9]{1,6} )? \Z }
+
+\regex_const:Nn \c__paymos_amt_nonzero_regex
+  { [1-9] }
+
+%% Strict RFC 3986-aligned HTTPS URL check (no userinfo, valid multi-label domain, printable ASCII)
+\regex_const:Nn \c__paymos_url_https_regex
+  {
+    \A https://
+    [A-Za-z0-9] (?: [A-Za-z0-9\-]* [A-Za-z0-9] )?
+    (?: \. [A-Za-z0-9] (?: [A-Za-z0-9\-]* [A-Za-z0-9] )? )+
+    (?: : ([0-9]{1,5}) )?
+    (?: [/\?\x23] [\x21-\x7E]* )?
+    \Z
+  }
+
+%% Disallow spaces, ASCII control chars, DEL, quotes, angle brackets, backslashes, braces, pipes, carets, backticks
+\regex_const:Nn \c__paymos_url_badchars_regex
+  { [\x00-\x20\x7F\x22\x3C\x3E\x5C\x5E\x60\x7B\x7C\x7D] }
+
+%% Defense-in-depth: reject Paymos secret, payout, or webhook signing keys if accidentally embedded in URLs
+\regex_const:Nn \c__paymos_url_secret_regex
+  { (?: sk_live_ | sk_test_ | rk_live_ | rk_test_ | rs_live_ | rs_test_ | whsec_ ) }
+
+%% Printable ASCII invoice references (trimmed non-empty)
+\regex_const:Nn \c__paymos_invoice_ascii_regex
+  { \A [\x20-\x7E]+ \Z }
+
+%% Literal numeric TeX dimension syntax (e.g. 2.2cm, 12 cm, 64pt, -1cm, 0.5in)
+\regex_const:Nn \c__paymos_dim_literal_regex
+  { \A [+\-]? (?: [0-9]+ (?: \. [0-9]* )? | \. [0-9]+ ) \s* (?: pt | pc | in | bp | cm | mm | dd | cc | sp | em | ex | px ) \Z }
+
+%% Factor + single TeX control sequence (e.g. \linewidth, 0.85\textwidth, 0.9 \linewidth)
+\regex_const:Nn \c__paymos_dim_factor_cs_regex
+  { \A ( [+\-]? (?: [0-9]+ (?: \. [0-9]* )? | \. [0-9]+ ) \s* )? ( \c{.+} ) \Z }
+
+%% -------------------------------------------------------------------------
+%% Scratch Variables & Configurable Package State
+%% -------------------------------------------------------------------------
+
+\str_new:N  \l__paymos_theme_str
+\tl_new:N   \l__paymos_label_tl
+\str_new:N  \l__paymos_currency_str
+\str_new:N  \l__paymos_token_str
+\str_new:N  \l__paymos_network_str
+\bool_new:N \l__paymos_qr_bool
+\dim_new:N  \l__paymos_qr_height_dim
+\tl_new:N   \l__paymos_width_tl
+
+\str_new:N   \l__paymos_tmpa_str
+\str_new:N   \l__paymos_tmpb_str
+\str_new:N   \l__paymos_amount_str
+\str_new:N   \l__paymos_amt_currency_str
+\str_new:N   \l__paymos_decimals_str
+\str_new:N   \l__paymos_canon_net_str
+\str_new:N   \l__paymos_url_str
+\str_new:N   \l__paymos_url_lower_str
+\str_new:N   \l__paymos_port_str
+\str_new:N   \l__paymos_invoice_str
+\tl_new:N    \l__paymos_tmpa_tl
+\tl_new:N    \l__paymos_tmpb_tl
+\tl_new:N    \l__paymos_breakable_url_tl
+\tl_new:N    \l__paymos_breakable_inv_tl
+\tl_new:N    \l__paymos_link_opt_tl
+\bool_new:N  \l__paymos_link_has_opt_bool
+\tl_new:N    \l__paymos_box_opts_tl
+\tl_new:N    \l__paymos_box_amt_tl
+\tl_new:N    \l__paymos_box_cur_tl
+\seq_new:N   \l__paymos_regex_seq
+\clist_new:N \l__paymos_allowed_nets_clist
+\dim_new:N   \l__paymos_test_dim
+\dim_new:N   \l__paymos_box_width_dim
+\dim_new:N   \l__paymos_inner_width_dim
+\dim_new:N   \l__paymos_body_width_dim
+\dim_new:N   \l__paymos_effective_qr_dim
+\dim_new:N   \l__paymos_max_qr_dim
+\dim_new:N   \l__paymos_qr_col_width_dim
+\dim_new:N   \l__paymos_text_col_width_dim
+\bool_new:N  \l__paymos_show_qr_bool
+\bool_new:N  \l__paymos_dim_ok_bool
+\bool_new:N  \g__paymos_colors_ready_bool
+
+%% Defaults
+\str_set:Nn  \l__paymos_theme_str     { light }
+\tl_set:Nn   \l__paymos_label_tl      { Pay~with~crypto~via~Paymos }
+\str_set:Nn  \l__paymos_currency_str  { USD }
+\str_clear:N \l__paymos_token_str
+\str_clear:N \l__paymos_network_str
+\bool_set_true:N \l__paymos_qr_bool
+\dim_set:Nn  \l__paymos_qr_height_dim { 2.2cm }
+\tl_set:Nn   \l__paymos_width_tl      { \linewidth }
+
+%% -------------------------------------------------------------------------
+%% Optional Brand Palette Definition (when xcolor is loaded)
+%% -------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__paymos_ensure_colors:
+  {
+    \__paymos_if_xcolor:TF
+      {
+        \bool_if:NF \g__paymos_colors_ready_bool
+          {
+            \definecolor { paymosOrange }       { HTML } { FF6B35 }
+            \definecolor { paymosOrangeDark }   { HTML } { C2410C }
+            \definecolor { paymosLightBg }      { HTML } { F9FAFB }
+            \definecolor { paymosLightSurface } { HTML } { FFFFFF }
+            \definecolor { paymosLightBorder }  { HTML } { D1D5DB }
+            \definecolor { paymosLightText }    { HTML } { 111827 }
+            \definecolor { paymosLightMuted }   { HTML } { 4B5563 }
+            \definecolor { paymosLightBadgeBg } { HTML } { FFF1EB }
+            \definecolor { paymosDarkBg }       { HTML } { 161B22 }
+            \definecolor { paymosDarkBorder }   { HTML } { 30363D }
+            \definecolor { paymosDarkText }     { HTML } { F3F4F6 }
+            \definecolor { paymosDarkMuted }    { HTML } { 9CA3AF }
+            \definecolor { paymosDarkBadgeBg }  { HTML } { 2D1B14 }
+            \definecolor { paymosDarkBadgeText }{ HTML } { FF9F7A }
+            \definecolor { paymosDarkLink }     { HTML } { FF8A5B }
+            \definecolor { paymosGoldLightBg }  { HTML } { FEF9E7 }
+            \definecolor { paymosGoldLightText }{ HTML } { 8A5A10 }
+            \definecolor { paymosGoldBorder }   { HTML } { B7791F }
+            \definecolor { paymosGoldDarkBg }   { HTML } { 2B2210 }
+            \definecolor { paymosGoldDarkText } { HTML } { F6D365 }
+            \bool_gset_true:N \g__paymos_colors_ready_bool
+          }
+      }
+      { }
+  }
+
+\AtBeginDocument { \__paymos_ensure_colors: }
+
+%% -------------------------------------------------------------------------
+%% Strict Validators (Fail-Closed via \PackageError{paymos})
+%% -------------------------------------------------------------------------
+
+%% Safe dimension validator (prevents raw TeX "! Illegal unit of measure" crashes)
+%% Sets \l__paymos_dim_ok_bool and populates \l__paymos_test_dim when valid.
+\cs_new_protected:Npn \__paymos_parse_dim:nn #1#2
+  {
+    \bool_set_false:N \l__paymos_dim_ok_bool
+    \tl_set:Nn \l__paymos_tmpa_tl {#2}
+    \tl_trim_spaces:N \l__paymos_tmpa_tl
+    \tl_if_empty:NTF \l__paymos_tmpa_tl
+      {
+        \__paymos_error:ee
+          { Option~'#1'~cannot~be~empty }
+          { Provide~a~valid~TeX~dimension~such~as~2.2cm~or~\string\linewidth. }
+      }
+      {
+        \str_set:Nx \l__paymos_tmpa_str { \tl_to_str:V \l__paymos_tmpa_tl }
+        \str_set:Nx \l__paymos_tmpa_str { \str_lowercase:V \l__paymos_tmpa_str }
+        \regex_match:NVTF \c__paymos_dim_literal_regex \l__paymos_tmpa_str
+          {
+            \dim_set:Nn \l__paymos_test_dim {#2}
+            \bool_set_true:N \l__paymos_dim_ok_bool
+          }
+          {
+            \regex_extract_once:NVNTF \c__paymos_dim_factor_cs_regex \l__paymos_tmpa_tl \l__paymos_regex_seq
+              {
+                \seq_pop_right:NN \l__paymos_regex_seq \l__paymos_tmpb_tl
+                \exp_args:No \token_if_dim_register:NTF \l__paymos_tmpb_tl
+                  {
+                    \dim_set:Nn \l__paymos_test_dim {#2}
+                    \bool_set_true:N \l__paymos_dim_ok_bool
+                  }
+                  {
+                    \exp_args:No \token_if_skip_register:NTF \l__paymos_tmpb_tl
+                      {
+                        \dim_set:Nn \l__paymos_test_dim {#2}
+                        \bool_set_true:N \l__paymos_dim_ok_bool
+                      }
+                      {
+                        \__paymos_error:ee
+                          { Invalid~TeX~dimension~'\tl_to_str:n {#2}'~for~option~'#1' }
+                          { Provide~a~valid~TeX~dimension~(e.g.,~2.2cm,~12cm,~or~0.9\string\linewidth). }
+                      }
+                  }
+              }
+              {
+                \__paymos_error:ee
+                  { Invalid~TeX~dimension~'\tl_to_str:n {#2}'~for~option~'#1' }
+                  { Provide~a~valid~TeX~dimension~(e.g.,~2.2cm,~12cm,~or~0.9\string\linewidth). }
+              }
+          }
+      }
+  }
+
+%% Validate a currency code (45 Paymos ISO 4217 fiat + 5 crypto assets)
+%% Stores decimal precision into \l__paymos_decimals_str and resolved code into \l__paymos_tmpa_str.
+\cs_new_protected:Npn \__paymos_validate_currency:n #1
+  {
+    \str_set:Nn \l__paymos_tmpa_str {#1}
+    \prop_get:NVNTF \c__paymos_currency_decimals_prop \l__paymos_tmpa_str \l__paymos_tmpa_tl
+      {
+        \str_set:Nx \l__paymos_decimals_str { \tl_use:N \l__paymos_tmpa_tl }
+      }
+      {
+        \str_clear:N \l__paymos_decimals_str
+        \__paymos_error:ee
+          { Unsupported~currency~'\str_use:N \l__paymos_tmpa_str' }
+          {
+            Paymos~supports~45~uppercase~ISO~4217~fiat~currencies~
+            (e.g.,~USD,~EUR,~GBP,~JPY,~KWD)~and~5~crypto~assets~
+            (USDT,~USDC,~USD1,~DAI,~XAUT).~See~https://paymos.io/docs/supported-currencies.
+          }
+      }
+  }
+
+%% Resolve explicit currency or fall back to \l__paymos_currency_str when exactly empty
+\cs_new_protected:Npn \__paymos_resolve_and_validate_currency:n #1
+  {
+    \tl_if_empty:nTF {#1}
+      {
+        \str_if_empty:NTF \l__paymos_currency_str
+          {
+            \str_clear:N \l__paymos_decimals_str
+            \str_clear:N \l__paymos_tmpa_str
+            \__paymos_error:nn
+              { Missing~currency~code }
+              { Pass~a~currency~code~explicitly~or~set~a~default~via~\string\paymossetup{currency=...}. }
+          }
+          {
+            \exp_args:NV \__paymos_validate_currency:n \l__paymos_currency_str
+          }
+      }
+      {
+        \__paymos_validate_currency:n {#1}
+      }
+  }
+
+%% Validate amount + currency precision; stores validated strings into
+%% \l__paymos_amount_str and \l__paymos_amt_currency_str.
+\cs_new_protected:Npn \__paymos_validate_amount:nn #1#2
+  {
+    \__paymos_resolve_and_validate_currency:n {#2}
+    \str_set_eq:NN \l__paymos_amt_currency_str \l__paymos_tmpa_str
+    \str_set:Nn \l__paymos_amount_str {#1}
+    \str_if_empty:NTF \l__paymos_decimals_str
+      { }
+      {
+        \str_if_empty:NTF \l__paymos_amount_str
+          {
+            \__paymos_error:ee
+              { Empty~amount~for~currency~'\str_use:N \l__paymos_amt_currency_str' }
+              { Provide~a~non-negative~decimal~amount~matching~\str_use:N \l__paymos_amt_currency_str~precision. }
+          }
+          {
+            \str_case:VnF \l__paymos_decimals_str
+              {
+                { 0 }
+                  {
+                    \regex_match:NVF \c__paymos_amt_zero_regex \l__paymos_amount_str
+                      {
+                        \__paymos_error:ee
+                          {
+                            Invalid~amount~'\str_use:N \l__paymos_amount_str'~for~zero-decimal~currency~
+                            '\str_use:N \l__paymos_amt_currency_str'
+                          }
+                          {
+                            \str_use:N \l__paymos_amt_currency_str~is~a~zero-decimal~currency;~use~a~non-negative~
+                            whole~number~without~decimal~places~(e.g.,~1000).
+                          }
+                      }
+                  }
+                { 2 }
+                  {
+                    \regex_match:NVF \c__paymos_amt_two_regex \l__paymos_amount_str
+                      {
+                        \__paymos_error:ee
+                          {
+                            Invalid~amount~'\str_use:N \l__paymos_amount_str'~for~currency~
+                            '\str_use:N \l__paymos_amt_currency_str'~(max~2~decimals)
+                          }
+                          {
+                            Provide~a~non-negative~ASCII~number~with~at~most~2~decimal~places~
+                            and~no~leading~zeros~(e.g.,~250.00).
+                          }
+                      }
+                  }
+                { 3 }
+                  {
+                    \regex_match:NVF \c__paymos_amt_three_regex \l__paymos_amount_str
+                      {
+                        \__paymos_error:ee
+                          {
+                            Invalid~amount~'\str_use:N \l__paymos_amount_str'~for~currency~
+                            '\str_use:N \l__paymos_amt_currency_str'~(max~3~decimals)
+                          }
+                          {
+                            Provide~a~non-negative~ASCII~number~with~at~most~3~decimal~places~
+                            and~no~leading~zeros~(e.g.,~12.345).
+                          }
+                      }
+                  }
+                { 6 }
+                  {
+                    \regex_match:NVF \c__paymos_amt_six_regex \l__paymos_amount_str
+                      {
+                        \__paymos_error:ee
+                          {
+                            Invalid~amount~'\str_use:N \l__paymos_amount_str'~for~currency~
+                            '\str_use:N \l__paymos_amt_currency_str'~(max~6~decimals)
+                          }
+                          {
+                            XAUT~allows~at~most~6~decimal~places~with~no~leading~zeros~
+                            (e.g.,~0.125000).
+                          }
+                      }
+                  }
+              }
+              { }
+          }
+      }
+  }
+
+%% Enforce strictly positive (> 0) invoice amount on \paymospaymentbox
+\cs_new_protected:Npn \__paymos_require_positive_amount:
+  {
+    \str_if_empty:NF \l__paymos_amount_str
+      {
+        \regex_match:NVF \c__paymos_amt_nonzero_regex \l__paymos_amount_str
+          {
+            \__paymos_error:ee
+              { Payment~box~amount~must~be~strictly~positive~(got~'\str_use:N \l__paymos_amount_str') }
+              { Invoice~payment~boxes~require~an~amount~strictly~greater~than~zero. }
+          }
+      }
+  }
+
+%% Validate one of the 5 Paymos crypto settlement assets
+\cs_new_protected:Npn \__paymos_validate_token:n #1
+  {
+    \str_set:Nn \l__paymos_tmpa_str {#1}
+    \prop_if_in:NVF \c__paymos_token_networks_prop \l__paymos_tmpa_str
+      {
+        \__paymos_error:ee
+          { Unsupported~Paymos~crypto~asset~'\str_use:N \l__paymos_tmpa_str' }
+          {
+            Paymos~accepts~exactly~5~settlement~assets:~USDT,~USDC,~USD1,~DAI~
+            (stablecoins)~and~gold-backed~XAUT.~Native~gas~coins~and~BTC~are~not~accepted.
+          }
+      }
+  }
+
+%% Validate one of the 13 Paymos mainnet networks (human name or Merchant API code);
+%% writes canonical display label into \l__paymos_canon_net_str.
+\cs_new_protected:Npn \__paymos_validate_network:n #1
+  {
+    \tl_set:Nn \l__paymos_tmpa_tl {#1}
+    \tl_trim_spaces:N \l__paymos_tmpa_tl
+    \str_set:Nx \l__paymos_tmpb_str { \tl_to_str:V \l__paymos_tmpa_tl }
+    \str_set:Nx \l__paymos_tmpb_str { \str_lowercase:V \l__paymos_tmpb_str }
+    \prop_get:NVNTF \c__paymos_network_canonical_prop \l__paymos_tmpb_str \l__paymos_tmpa_tl
+      {
+        \str_set:Nx \l__paymos_canon_net_str { \tl_use:N \l__paymos_tmpa_tl }
+      }
+      {
+        \str_clear:N \l__paymos_canon_net_str
+        \__paymos_error:ee
+          { Unsupported~Paymos~network~'\tl_to_str:n {#1}' }
+          {
+            Paymos~supports~13~mainnet~deposit~networks:~Tron~(TRC20),~Ethereum~(ERC20),~
+            BSC~(BEP20),~Polygon,~Arbitrum,~Optimism,~Base,~TON,~Avalanche~(AVAX),~
+            Solana~(SOL),~NEAR,~Plasma,~and~Sui.
+          }
+      }
+  }
+
+%% Validate that <token> is accepted on canonical <network>
+\cs_new_protected:Npn \__paymos_validate_token_network_pair:nn #1#2
+  {
+    \prop_get:NnNT \c__paymos_token_networks_prop {#1} \l__paymos_tmpa_tl
+      {
+        \clist_set:Nx \l__paymos_allowed_nets_clist { \tl_to_str:V \l__paymos_tmpa_tl }
+        \clist_if_in:NnF \l__paymos_allowed_nets_clist {#2}
+          {
+            \__paymos_error:ee
+              { Asset~'#1'~is~not~accepted~on~network~'#2' }
+              {
+                Supported~networks~for~#1~are:~\tl_use:N \l__paymos_tmpa_tl .~
+                See~https://paymos.io/docs/supported-currencies.
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__paymos_validate_token_network_pair:nn { VV }
+
+%% Validate strict https:// URL (including TCP port 1..65535); stores clean string in \l__paymos_url_str
+\cs_new_protected:Npn \__paymos_validate_url:n #1
+  {
+    \__paymos_to_clean_str:Nn \l__paymos_url_str {#1}
+    \str_if_empty:NTF \l__paymos_url_str
+      {
+        \__paymos_error:nn
+          { Empty~checkout~URL }
+          { Provide~a~valid~https://~URL~(e.g.,~https://checkout.paymos.io/invoice/inv_01JXYZ). }
+      }
+      {
+        \regex_match:NVTF \c__paymos_url_badchars_regex \l__paymos_url_str
+          {
+            \__paymos_error:ee
+              { Invalid~URL~'\str_use:N \l__paymos_url_str':~contains~whitespace~or~disallowed~characters }
+              { URLs~must~not~contain~spaces,~control~characters,~quotes,~backslashes,~or~angle~brackets. }
+          }
+          {
+            \regex_extract_once:NVNTF \c__paymos_url_https_regex \l__paymos_url_str \l__paymos_regex_seq
+              {
+                %% Validate optional TCP port (must be 1..65535 without leading zero)
+                \str_set:Nx \l__paymos_port_str { \seq_item:Nn \l__paymos_regex_seq { 2 } }
+                \str_if_empty:NF \l__paymos_port_str
+                  {
+                    \bool_lazy_or:nnT
+                      { \str_if_eq_p:ee { \str_head:N \l__paymos_port_str } { 0 } }
+                      { \int_compare_p:nNn { \str_use:N \l__paymos_port_str } > { 65535 } }
+                      {
+                        \__paymos_error:ee
+                          { Invalid~TCP~port~'\str_use:N \l__paymos_port_str'~in~URL }
+                          { Port~numbers~in~https://~URLs~must~be~between~1~and~65535. }
+                      }
+                  }
+                \str_set:Nx \l__paymos_url_lower_str { \str_lowercase:V \l__paymos_url_str }
+                \regex_match:NVT \c__paymos_url_secret_regex \l__paymos_url_lower_str
+                  {
+                    \__paymos_error:nn
+                      { Security~error:~secret~or~payout~API~key~detected~in~URL }
+                      {
+                        Never~embed~secret,~payout,~or~webhook~keys~(sk_*,~rk_*,~rs_*,~whsec_*)~
+                        in~LaTeX~documents~or~checkout~URLs.
+                      }
+                  }
+              }
+              {
+                \__paymos_error:ee
+                  { Invalid~or~insecure~URL~'\str_use:N \l__paymos_url_str' }
+                  {
+                    Only~absolute~https://~URLs~with~a~valid~multi-label~hostname~are~permitted.~
+                    http://,~javascript:,~file:,~data:,~userinfo,~and~relative~URLs~are~rejected.
+                  }
+              }
+          }
+      }
+  }
+
+%% Validate non-empty printable-ASCII invoice ID; stores trimmed string in \l__paymos_invoice_str
+\cs_new_protected:Npn \__paymos_validate_invoice_id:n #1
+  {
+    \tl_if_blank:nTF {#1}
+      {
+        \str_clear:N \l__paymos_invoice_str
+        \__paymos_error:nn
+          { Invoice~ID~cannot~be~empty }
+          { Provide~a~non-empty~printable~ASCII~invoice~reference~(e.g.,~INV-2026-0042~or~inv_01JXYZ). }
+      }
+      {
+        \tl_set:Nn \l__paymos_tmpa_tl {#1}
+        \tl_trim_spaces:N \l__paymos_tmpa_tl
+        \regex_replace_all:nnN { \cP\# } { \cO\# } \l__paymos_tmpa_tl
+        \str_set:Nx \l__paymos_invoice_str { \tl_to_str:V \l__paymos_tmpa_tl }
+        \regex_match:NVF \c__paymos_invoice_ascii_regex \l__paymos_invoice_str
+          {
+            \__paymos_error:ee
+              { Invoice~ID~must~contain~only~printable~ASCII~characters }
+              { Use~printable~ASCII~invoice~references~such~as~INV-2026-0042~or~inv_01JXYZ. }
+          }
+      }
+  }
+
+%% -------------------------------------------------------------------------
+%% Breakable Monospace Renderers (zero dependency on url/xurl)
+%% -------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__paymos_typeset_url:N #1
+  {
+    \tl_set:Nx \l__paymos_breakable_url_tl { \str_use:N #1 }
+    \regex_replace_all:nnN { ([/\?\&\=\-\_\.\x23]) } { \1 \c{allowbreak} } \l__paymos_breakable_url_tl
+    \texttt { \tl_use:N \l__paymos_breakable_url_tl }
+  }
+
+\cs_new_protected:Npn \__paymos_typeset_invoice_id:N #1
+  {
+    \tl_set:Nx \l__paymos_breakable_inv_tl { \str_use:N #1 }
+    \regex_replace_all:nnN { ([\-\_/\.]) } { \1 \c{allowbreak} } \l__paymos_breakable_inv_tl
+    \texttt { \small \tl_use:N \l__paymos_breakable_inv_tl }
+  }
+
+%% -------------------------------------------------------------------------
+%% l3keys Configuration (\paymossetup and package options)
+%% -------------------------------------------------------------------------
+
+\keys_define:nn { paymos }
+  {
+    theme .code:n =
+      {
+        \str_case:nnF {#1}
+          {
+            { light } { \str_set:Nn \l__paymos_theme_str { light } }
+            { dark }  { \str_set:Nn \l__paymos_theme_str { dark } }
+          }
+          {
+            \__paymos_error:ee
+              { Invalid~theme~'\tl_to_str:n {#1}' }
+              { Supported~themes~are~'light'~and~'dark'. }
+          }
+      } ,
+    theme .value_required:n = true ,
+
+    label .code:n =
+      {
+        \tl_if_blank:nTF {#1}
+          {
+            \__paymos_error:nn
+              { Option~'label'~cannot~be~empty }
+              { Specify~non-empty~link~label~text~for~'label=...'. }
+          }
+          { \tl_set:Nn \l__paymos_label_tl {#1} }
+      } ,
+    label .value_required:n = true ,
+
+    currency .code:n =
+      {
+        \tl_if_blank:nTF {#1}
+          { \str_clear:N \l__paymos_currency_str }
+          {
+            \__paymos_validate_currency:n {#1}
+            \str_set:Nn \l__paymos_currency_str {#1}
+          }
+      } ,
+
+    token .code:n =
+      {
+        \tl_if_blank:nTF {#1}
+          { \str_clear:N \l__paymos_token_str }
+          {
+            \__paymos_validate_token:n {#1}
+            \str_set:Nn \l__paymos_token_str {#1}
+          }
+      } ,
+
+    network .code:n =
+      {
+        \tl_if_blank:nTF {#1}
+          { \str_clear:N \l__paymos_network_str }
+          {
+            \__paymos_validate_network:n {#1}
+            \str_set_eq:NN \l__paymos_network_str \l__paymos_canon_net_str
+          }
+      } ,
+
+    qr .code:n =
+      {
+        \str_case:nnF {#1}
+          {
+            { true }  { \bool_set_true:N \l__paymos_qr_bool }
+            { false } { \bool_set_false:N \l__paymos_qr_bool }
+          }
+          {
+            \__paymos_error:ee
+              { Invalid~value~'\tl_to_str:n {#1}'~for~option~'qr' }
+              { Option~'qr'~must~be~either~'true'~or~'false'. }
+          }
+      } ,
+    qr .default:n  = true ,
+
+    qrheight .code:n =
+      {
+        \__paymos_parse_dim:nn { qrheight } {#1}
+        \bool_if:NT \l__paymos_dim_ok_bool
+          {
+            \dim_compare:nNnTF { \l__paymos_test_dim } > { 0pt }
+              { \dim_set_eq:NN \l__paymos_qr_height_dim \l__paymos_test_dim }
+              {
+                \__paymos_error:ee
+                  { Option~'qrheight'~must~be~positive~(got~'\tl_to_str:n {#1}') }
+                  { Provide~a~strictly~positive~TeX~dimension~such~as~2.2cm~or~64pt. }
+              }
+          }
+      } ,
+    qrheight .value_required:n = true ,
+
+    width .code:n =
+      {
+        \__paymos_parse_dim:nn { width } {#1}
+        \bool_if:NT \l__paymos_dim_ok_bool
+          {
+            \dim_compare:nNnTF { \l__paymos_test_dim } > { 2cm }
+              { \tl_set:Nn \l__paymos_width_tl {#1} }
+              {
+                \__paymos_error:ee
+                  { Option~'width'~must~be~greater~than~2cm~(got~'\tl_to_str:n {#1}') }
+                  { Provide~a~box~width~greater~than~2cm~such~as~\string\linewidth~or~12cm. }
+              }
+          }
+      } ,
+    width .value_required:n = true ,
+
+    unknown .code:n =
+      {
+        \__paymos_error:ee
+          { Unknown~option~'\l_keys_key_str' }
+          {
+            Supported~options~are:~theme,~label,~currency,~token,~network,~qr,~qrheight,~width.
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__paymos_check_setup_pair:
+  {
+    \bool_lazy_and:nnT
+      { ! \str_if_empty_p:N \l__paymos_token_str }
+      { ! \str_if_empty_p:N \l__paymos_network_str }
+      {
+        \__paymos_validate_token_network_pair:VV \l__paymos_token_str \l__paymos_network_str
+      }
+  }
+
+%% -------------------------------------------------------------------------
+%% Internal Renderers
+%% -------------------------------------------------------------------------
+
+%% Render a validated badge using current \l__paymos_theme_str
+\cs_new_protected:Npn \__paymos_render_badge:nn #1#2
+  {
+    \__paymos_ensure_colors:
+    \__paymos_if_xcolor:TF
+      {
+        \group_begin:
+          \setlength { \fboxrule } { 0.5pt }
+          \setlength { \fboxsep }  { 1.8pt }
+          \str_if_eq:nnTF {#1} { XAUT }
+            {
+              \str_if_eq:VnTF \l__paymos_theme_str { dark }
+                {
+                  \fcolorbox { paymosGoldBorder } { paymosGoldDarkBg }
+                    {
+                      \sffamily \footnotesize
+                      \textcolor { paymosGoldDarkText } { \textbf {#1} }
+                      \tl_if_empty:nF {#2}
+                        {
+                          \textcolor { paymosDarkMuted } { \kern 0.25em \ensuremath{\cdot} \kern 0.25em }
+                          \textcolor { paymosDarkText } {#2}
+                        }
+                    }
+                }
+                {
+                  \fcolorbox { paymosGoldBorder } { paymosGoldLightBg }
+                    {
+                      \sffamily \footnotesize
+                      \textcolor { paymosGoldLightText } { \textbf {#1} }
+                      \tl_if_empty:nF {#2}
+                        {
+                          \textcolor { paymosLightMuted } { \kern 0.25em \ensuremath{\cdot} \kern 0.25em }
+                          \textcolor { paymosLightText } {#2}
+                        }
+                    }
+                }
+            }
+            {
+              \str_if_eq:VnTF \l__paymos_theme_str { dark }
+                {
+                  \fcolorbox { paymosOrange } { paymosDarkBadgeBg }
+                    {
+                      \sffamily \footnotesize
+                      \textcolor { paymosDarkBadgeText } { \textbf {#1} }
+                      \tl_if_empty:nF {#2}
+                        {
+                          \textcolor { paymosDarkMuted } { \kern 0.25em \ensuremath{\cdot} \kern 0.25em }
+                          \textcolor { paymosDarkText } {#2}
+                        }
+                    }
+                }
+                {
+                  \fcolorbox { paymosOrange } { paymosLightBadgeBg }
+                    {
+                      \sffamily \footnotesize
+                      \textcolor { paymosOrangeDark } { \textbf {#1} }
+                      \tl_if_empty:nF {#2}
+                        {
+                          \textcolor { paymosLightMuted } { \kern 0.25em \ensuremath{\cdot} \kern 0.25em }
+                          \textcolor { paymosLightText } {#2}
+                        }
+                    }
+                }
+            }
+        \group_end:
+      }
+      {
+        \group_begin:
+          \setlength { \fboxrule } { 0.4pt }
+          \setlength { \fboxsep }  { 1.8pt }
+          \fbox
+            {
+              \sffamily \footnotesize
+              \textbf {#1}
+              \tl_if_empty:nF {#2}
+                { \kern 0.25em \ensuremath{\cdot} \kern 0.25em #2 }
+            }
+        \group_end:
+      }
+  }
+\cs_generate_variant:Nn \__paymos_render_badge:nn { ee }
+
+%% Pass pre-validated catcode-12 URL string to hyperref \href safely (no % or # breakage)
+\cs_new_protected:Npn \__paymos_href:nn #1#2
+  {
+    \href {#1} {#2}
+  }
+\cs_generate_variant:Nn \__paymos_href:nn { Vn }
+
+%% Render a validated link from \l__paymos_url_str with given label
+\cs_new_protected:Npn \__paymos_render_link:n #1
+  {
+    \__paymos_ensure_colors:
+    \__paymos_if_hyperref:TF
+      {
+        \__paymos_if_xcolor:TF
+          {
+            \str_if_eq:VnTF \l__paymos_theme_str { dark }
+              {
+                \__paymos_href:Vn \l__paymos_url_str
+                  { \textcolor { paymosDarkLink } { \textbf {#1} } }
+              }
+              {
+                \__paymos_href:Vn \l__paymos_url_str
+                  { \textcolor { paymosOrangeDark } { \textbf {#1} } }
+              }
+          }
+          {
+            \__paymos_href:Vn \l__paymos_url_str { \textbf {#1} }
+          }
+      }
+      {
+        \textbf {#1}~(\__paymos_typeset_url:N \l__paymos_url_str)
+      }
+  }
+
+%% Invoke \qrcode with pre-expanded clamped height and catcode-12 URL string
+\cs_new_protected:Npn \__paymos_invoke_qrcode:n #1
+  {
+    \use:e
+      {
+        \exp_not:N \qrcode
+          [ height = \dim_use:N \l__paymos_effective_qr_dim , level = M , nolink ]
+          { \exp_not:n {#1} }
+      }
+  }
+\cs_generate_variant:Nn \__paymos_invoke_qrcode:n { V }
+
+%% Render QR block (white quiet-zone pad with pure black modules, clickable when hyperref is loaded)
+\cs_new_protected:Npn \__paymos_render_qr:
+  {
+    \__paymos_ensure_colors:
+    \group_begin:
+      \setlength { \fboxsep }  { 4pt }
+      \setlength { \fboxrule } { 0.4pt }
+      \__paymos_if_xcolor:TF
+        {
+          \fcolorbox { paymosLightBorder } { white }
+            {
+              \__paymos_if_hyperref:TF
+                {
+                  \__paymos_href:Vn \l__paymos_url_str
+                    { \textcolor { black } { \__paymos_invoke_qrcode:V \l__paymos_url_str } }
+                }
+                {
+                  \textcolor { black } { \__paymos_invoke_qrcode:V \l__paymos_url_str }
+                }
+            }
+        }
+        {
+          \fbox
+            {
+              \__paymos_if_hyperref:TF
+                {
+                  \__paymos_href:Vn \l__paymos_url_str
+                    { \__paymos_invoke_qrcode:V \l__paymos_url_str }
+                }
+                {
+                  \__paymos_invoke_qrcode:V \l__paymos_url_str
+                }
+            }
+        }
+    \group_end:
+  }
+
+%% Render inner payment details column
+\cs_new_protected:Npn \__paymos_render_box_details:nn #1#2
+  {
+    %% Header row: PAYMOS pill + title + optional preferred token/network badge
+    \__paymos_if_xcolor:TF
+      {
+        \group_begin:
+          \setlength { \fboxsep } { 2pt }
+          \colorbox { paymosOrange }
+            { \sffamily \scriptsize \bfseries \textcolor { white } { ~PAYMOS~ } }
+        \group_end:
+        \hspace { 0.5em }
+        \str_if_eq:VnTF \l__paymos_theme_str { dark }
+          { \textcolor { paymosDarkMuted } { \sffamily \scriptsize \bfseries CRYPTO~INVOICE~PAYMENT } }
+          { \textcolor { paymosLightMuted } { \sffamily \scriptsize \bfseries CRYPTO~INVOICE~PAYMENT } }
+      }
+      {
+        \textbf { \sffamily PAYMOS } \hspace { 0.5em }
+        { \sffamily \scriptsize CRYPTO~INVOICE~PAYMENT }
+      }
+    \str_if_empty:NF \l__paymos_token_str
+      {
+        \hspace { 0.6em }
+        \__paymos_render_badge:ee
+          { \str_use:N \l__paymos_token_str }
+          { \str_use:N \l__paymos_network_str }
+      }
+    \par \vspace { 0.55em }
+    %% Invoice reference & Amount due
+    \__paymos_if_xcolor:TF
+      {
+        \str_if_eq:VnTF \l__paymos_theme_str { dark }
+          { \textcolor { paymosDarkMuted } { \sffamily \footnotesize Invoice~Reference:~ } }
+          { \textcolor { paymosLightMuted } { \sffamily \footnotesize Invoice~Reference:~ } }
+      }
+      { { \sffamily \footnotesize Invoice~Reference:~ } }
+    \__paymos_typeset_invoice_id:N \l__paymos_invoice_str
+    \par \vspace { 0.3em }
+    \__paymos_if_xcolor:TF
+      {
+        \str_if_eq:VnTF \l__paymos_theme_str { dark }
+          { \textcolor { paymosDarkMuted } { \sffamily \footnotesize Amount~Due:~ } }
+          { \textcolor { paymosLightMuted } { \sffamily \footnotesize Amount~Due:~ } }
+      }
+      { { \sffamily \footnotesize Amount~Due:~ } }
+    { \large \bfseries \mbox { #1 \nobreakspace #2 } }
+    \par \vspace { 0.45em }
+    %% Canonical accepted crypto assets note (XAUT explicitly gold-backed)
+    \__paymos_if_xcolor:TF
+      {
+        \str_if_eq:VnTF \l__paymos_theme_str { dark }
+          {
+            \textcolor { paymosDarkMuted }
+              {
+                \sffamily \footnotesize
+                Accepted~assets:~USDT,~USDC,~USD1,~DAI,~and~gold-backed~XAUT~across~13~networks.
+              }
+          }
+          {
+            \textcolor { paymosLightMuted }
+              {
+                \sffamily \footnotesize
+                Accepted~assets:~USDT,~USDC,~USD1,~DAI,~and~gold-backed~XAUT~across~13~networks.
+              }
+          }
+      }
+      {
+        {
+          \sffamily \footnotesize
+          Accepted~assets:~USDT,~USDC,~USD1,~DAI,~and~gold-backed~XAUT~across~13~networks.
+        }
+      }
+    \par \vspace { 0.5em }
+    %% Checkout CTA link + printed URL reference for paper invoices
+    \__paymos_if_hyperref:TF
+      {
+        \__paymos_render_link:n { \tl_use:N \l__paymos_label_tl }
+        \par \vspace { 0.2em }
+        \__paymos_if_xcolor:TF
+          {
+            \str_if_eq:VnTF \l__paymos_theme_str { dark }
+              { \textcolor { paymosDarkMuted } { \scriptsize \__paymos_typeset_url:N \l__paymos_url_str } }
+              { \textcolor { paymosLightMuted } { \scriptsize \__paymos_typeset_url:N \l__paymos_url_str } }
+          }
+          { { \scriptsize \__paymos_typeset_url:N \l__paymos_url_str } }
+      }
+      {
+        \textbf { \tl_use:N \l__paymos_label_tl }
+        \par \vspace { 0.2em }
+        { \scriptsize \__paymos_typeset_url:N \l__paymos_url_str }
+      }
+  }
+
+%% Render inner card contents (with optional side-by-side or stacked clamped QR column)
+\cs_new_protected:Npn \__paymos_render_box_contents:nn #1#2
+  {
+    %% Full-bleed top accent bar
+    \noindent
+    \__paymos_if_xcolor:TF
+      { \textcolor { paymosOrange } { \rule { \l__paymos_inner_width_dim } { 3pt } } }
+      { \rule { \l__paymos_inner_width_dim } { 1.5pt } }
+    \par \nointerlineskip
+    \vspace { 8pt }
+    \noindent \hspace { 10pt }
+    \begin { minipage } { \l__paymos_body_width_dim }
+      \raggedright
+      \__paymos_if_xcolor:TF
+        {
+          \str_if_eq:VnTF \l__paymos_theme_str { dark }
+            { \color { paymosDarkText } }
+            { \color { paymosLightText } }
+        }
+        { }
+      \bool_if:NTF \l__paymos_show_qr_bool
+        {
+          %% Clamp QR side length so it can never exceed the card body width
+          \dim_set_eq:NN \l__paymos_effective_qr_dim \l__paymos_qr_height_dim
+          \dim_set:Nn \l__paymos_max_qr_dim { \l__paymos_body_width_dim - 10pt }
+          \dim_compare:nNnT { \l__paymos_effective_qr_dim } > { \l__paymos_max_qr_dim }
+            { \dim_set_eq:NN \l__paymos_effective_qr_dim \l__paymos_max_qr_dim }
+
+          \dim_set:Nn \l__paymos_qr_col_width_dim { \l__paymos_effective_qr_dim + 12pt }
+          \dim_set:Nn \l__paymos_text_col_width_dim
+            { \l__paymos_body_width_dim - \l__paymos_qr_col_width_dim - 10pt }
+          \dim_compare:nNnTF { \l__paymos_text_col_width_dim } > { 4.2cm }
+            {
+              %% Side-by-side layout
+              \begin { minipage } [c] { \l__paymos_text_col_width_dim }
+                \raggedright
+                \__paymos_render_box_details:nn {#1} {#2}
+              \end { minipage }
+              \hfill
+              \begin { minipage } [c] { \l__paymos_qr_col_width_dim }
+                \centering
+                \__paymos_render_qr:
+                \par \vspace { 3pt }
+                \__paymos_if_xcolor:TF
+                  {
+                    \str_if_eq:VnTF \l__paymos_theme_str { dark }
+                      { \textcolor { paymosDarkMuted } { \sffamily \scriptsize Scan~to~pay } }
+                      { \textcolor { paymosLightMuted } { \sffamily \scriptsize Scan~to~pay } }
+                  }
+                  { { \sffamily \scriptsize Scan~to~pay } }
+              \end { minipage }
+            }
+            {
+              %% Narrow container fallback: stack clamped QR neatly beneath details
+              \__paymos_render_box_details:nn {#1} {#2}
+              \par \vspace { 8pt }
+              \centering
+              \__paymos_render_qr:
+              \par \vspace { 3pt }
+              \__paymos_if_xcolor:TF
+                {
+                  \str_if_eq:VnTF \l__paymos_theme_str { dark }
+                    { \textcolor { paymosDarkMuted } { \sffamily \scriptsize Scan~to~pay } }
+                    { \textcolor { paymosLightMuted } { \sffamily \scriptsize Scan~to~pay } }
+                }
+                { { \sffamily \scriptsize Scan~to~pay } }
+            }
+        }
+        {
+          %% Single-column layout when qr=false or qrcode package is not loaded
+          \__paymos_render_box_details:nn {#1} {#2}
+        }
+    \end { minipage }
+    \hspace { 10pt }
+    \par \vspace { 9pt }
+  }
+
+%% -------------------------------------------------------------------------
+%% Catcode-Safe Argument Grabbers for \paymoslink and \paymospaymentbox
+%% -------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__paymos_link_grab_url:n #1
+  {
+    \group_end:
+    \__paymos_validate_url:n {#1}
+    \bool_if:NTF \l__paymos_link_has_opt_bool
+      {
+        \tl_if_blank:VTF \l__paymos_link_opt_tl
+          {
+            \__paymos_error:nn
+              { Link~label~cannot~be~empty }
+              { Omit~the~optional~[label]~argument~to~use~the~default~label,~or~provide~non-empty~text. }
+          }
+          {
+            \__paymos_render_link:n { \tl_use:N \l__paymos_link_opt_tl }
+          }
+      }
+      {
+        \__paymos_render_link:n { \tl_use:N \l__paymos_label_tl }
+      }
+  }
+
+\cs_new_protected:Npn \__paymos_box_grab_inv:n #1
+  {
+    \group_end:
+    \__paymos_validate_invoice_id:n {#1}
+    \__paymos_box_grab_amt_cur:nn
+  }
+
+\cs_new_protected:Npn \__paymos_box_grab_amt_cur:nn #1#2
+  {
+    \tl_set:Nn \l__paymos_box_amt_tl {#1}
+    \tl_set:Nn \l__paymos_box_cur_tl {#2}
+    \__paymos_grab_literal_arg:N \__paymos_box_grab_url:n
+  }
+
+\cs_new_protected:Npn \__paymos_box_grab_url:n #1
+  {
+    \group_end:
+    \__paymos_validate_amount:VV \l__paymos_box_amt_tl \l__paymos_box_cur_tl
+    \__paymos_require_positive_amount:
+    \__paymos_validate_url:n {#1}
+    \__paymos_ensure_colors:
+    %% Determine whether QR code should render
+    \bool_set_false:N \l__paymos_show_qr_bool
+    \bool_if:NT \l__paymos_qr_bool
+      {
+        \__paymos_if_qrcode:TF
+          { \bool_set_true:N \l__paymos_show_qr_bool }
+          { }
+      }
+    %% Compute exact inner widths so total framed box equals configured width
+    \dim_set:Nn \l__paymos_box_width_dim { \tl_use:N \l__paymos_width_tl }
+    \dim_compare:nNnF { \l__paymos_box_width_dim } > { 2cm }
+      {
+        \__paymos_error:ee
+          { Option~'width'~must~be~greater~than~2cm~(got~\dim_use:N \l__paymos_box_width_dim) }
+          { Provide~a~positive~box~width~such~as~\string\linewidth~or~12cm. }
+      }
+    \setlength { \fboxrule } { 0.6pt }
+    \setlength { \fboxsep }  { 0pt }
+    \dim_set:Nn \l__paymos_inner_width_dim { \l__paymos_box_width_dim - 2\fboxrule }
+    \dim_set:Nn \l__paymos_body_width_dim  { \l__paymos_inner_width_dim - 20pt }
+    \__paymos_if_xcolor:TF
+      {
+        \str_if_eq:VnTF \l__paymos_theme_str { dark }
+          {
+            \fcolorbox { paymosDarkBorder } { paymosDarkBg }
+              {
+                \begin { minipage } { \l__paymos_inner_width_dim }
+                  \__paymos_render_box_contents:nn
+                    { \str_use:N \l__paymos_amount_str }
+                    { \str_use:N \l__paymos_amt_currency_str }
+                \end { minipage }
+              }
+          }
+          {
+            \fcolorbox { paymosLightBorder } { paymosLightBg }
+              {
+                \begin { minipage } { \l__paymos_inner_width_dim }
+                  \__paymos_render_box_contents:nn
+                    { \str_use:N \l__paymos_amount_str }
+                    { \str_use:N \l__paymos_amt_currency_str }
+                \end { minipage }
+              }
+          }
+      }
+      {
+        \fbox
+          {
+            \begin { minipage } { \l__paymos_inner_width_dim }
+              \__paymos_render_box_contents:nn
+                { \str_use:N \l__paymos_amount_str }
+                { \str_use:N \l__paymos_amt_currency_str }
+            \end { minipage }
+          }
+      }
+    \group_end:
+    \par \addvspace { 0.6\baselineskip }
+  }
+\cs_generate_variant:Nn \__paymos_validate_amount:nn { VV }
+
+%% -------------------------------------------------------------------------
+%% Public LaTeX2e Commands
+%% -------------------------------------------------------------------------
+
+%% \paymossetup{<key=value list>}
+\NewDocumentCommand \paymossetup { m }
+  {
+    \keys_set:nn { paymos } {#1}
+    \__paymos_check_setup_pair:
+  }
+
+%% \paymosamount{<amount>}{<currency>}
+%% Empty currency {} falls back to configured default currency from \paymossetup{currency=...}.
+\NewDocumentCommand \paymosamount { m m }
+  {
+    \__paymos_validate_amount:nn {#1} {#2}
+    \mbox { \str_use:N \l__paymos_amount_str \nobreakspace \str_use:N \l__paymos_amt_currency_str }
+  }
+
+%% \paymosbadge{<token>}[<network>]
+\NewDocumentCommand \paymosbadge { m o }
+  {
+    \__paymos_validate_token:n {#1}
+    \IfNoValueTF {#2}
+      {
+        \__paymos_render_badge:ee { \str_use:N \l__paymos_tmpa_str } { }
+      }
+      {
+        \tl_if_blank:nTF {#2}
+          {
+            \__paymos_error:nn
+              { Network~argument~cannot~be~blank }
+              { Omit~the~optional~[network]~argument~or~provide~one~of~Paymos's~13~mainnet~networks. }
+          }
+          {
+            \__paymos_validate_network:n {#2}
+            \str_if_empty:NF \l__paymos_canon_net_str
+              {
+                \__paymos_validate_token_network_pair:VV \l__paymos_tmpa_str \l__paymos_canon_net_str
+                \__paymos_render_badge:ee
+                  { \str_use:N \l__paymos_tmpa_str }
+                  { \str_use:N \l__paymos_canon_net_str }
+              }
+          }
+      }
+  }
+
+%% \paymoslink[<label>]{<url>}
+%% Captures <url> with normalized catcodes so %20, %3A, #fragment, _, & work verbatim,
+%% while allowing spaces and % line-continuation comments before `{`.
+\NewDocumentCommand \paymoslink { o }
+  {
+    \IfNoValueTF {#1}
+      {
+        \bool_set_false:N \l__paymos_link_has_opt_bool
+        \tl_clear:N \l__paymos_link_opt_tl
+      }
+      {
+        \bool_set_true:N \l__paymos_link_has_opt_bool
+        \tl_set:Nn \l__paymos_link_opt_tl {#1}
+      }
+    \__paymos_grab_literal_arg:N \__paymos_link_grab_url:n
+  }
+
+%% \paymospaymentbox[<options>]{<invoice-id>}{<amount>}{<currency>}{<checkout-url>}
+%% Captures <invoice-id> and <checkout-url> with normalized catcodes; scopes <options> locally.
+\NewDocumentCommand \paymospaymentbox { O{} }
+  {
+    \par \addvspace { 0.6\baselineskip }
+    \noindent
+    \group_begin:
+      \tl_if_blank:nF {#1}
+        {
+          \keys_set:nn { paymos } {#1}
+          \__paymos_check_setup_pair:
+        }
+      \__paymos_grab_literal_arg:N \__paymos_box_grab_inv:n
+  }
+
+%% -------------------------------------------------------------------------
+%% Package Load Options (pure LaTeX2e >= 2022-06-01 kernel)
+%% -------------------------------------------------------------------------
+
+\ProcessKeyOptions [ paymos ]
+\__paymos_check_setup_pair:
+
+\ExplSyntaxOff
+\endinput
+%%
+%% End of file `paymos.sty'.

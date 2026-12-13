@@ -1,0 +1,40 @@
+%% Positive test fixture: full-featured with xcolor + qrcode + paymos + hyperref (hyperref loaded AFTER paymos).
+\documentclass{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{qrcode}
+\usepackage{paymos}
+\usepackage{hyperref}
+
+\newcommand{\mybtn}[1]{\paymoslink[Wrapped Pay]{#1}}
+
+\begin{document}
+
+\paymossetup{theme=light, currency=EUR, qr=true, qrheight=2.2 cm, label={Open Paymos Checkout}}
+
+%% Percent-encoded query + #fragment + API network code TRC20 + # inside invoice ID + % continuation
+\paymospaymentbox[token=USDT, network=TRC20]%
+  {INV#FULL-001}{250.00}{USD}%
+  {https://checkout.paymos.io/invoice/inv_full_001?memo=Order%2042&returnUrl=https%3A%2F%2Fshop.example.com#pay}
+
+%% Dark theme using default EUR currency fallback ({}) and white quiet-zone QR pad
+\paymospaymentbox[theme=dark, token=USDC, network=Arbitrum, qrheight=2.0 cm]{INV-FULL-002}{199.95}{}{https://checkout.paymos.io/invoice/inv_full_002#pay}
+
+%% Narrow box with oversized qrheight verifies automatic clamping & vertical QR stacking without overflow
+\paymospaymentbox[theme=light, width=5.5 cm, qrheight=8cm]{INV-NARROW-003_CLAMP-CHECK-99999}{12.345}{KWD}{https://checkout.paymos.io/invoice/inv_narrow_003}
+
+%% Gold-backed XAUT badge and box with qr=false and ERC20 alias
+\paymospaymentbox[theme=dark, token=XAUT, network=ERC20, qr=false]{INV-GOLD-004}{0.125000}{XAUT}{https://checkout.paymos.io/invoice/inv_gold_004}
+
+Badges: \paymosbadge{USDT}[TRC20] \paymosbadge{USDC}[Base] \paymosbadge{USD1}[SOL] \paymosbadge{DAI}[ERC20] \paymosbadge{XAUT}[ERC20] \paymosbadge{USDT}[BEP20] \paymosbadge{USDT}[AVAX].
+
+Link with percent-encoding and continuation: \paymoslink[Order 42]%
+  {https://checkout.paymos.io/invoice/inv_link_42?memo=Order%2042&returnUrl=https%3A%2F%2Fshop.example.com}
+
+Link with fragment and port: \paymoslink[Checkout Port]{https://checkout.paymos.io:443/invoice/inv_link_42#pay}
+
+Footnote link\footnote{\paymoslink[Pay Footnote]{https://checkout.paymos.io/invoice/inv_fn?a=1&b=2#pay}} and wrapper: \mybtn{https://checkout.paymos.io/invoice/inv_wrap#pay}.
+
+\parbox{12 cm}{\paymospaymentbox[width=12 cm]{INV#1}{10.00}{USD}{https://checkout.paymos.io/invoice/inv_parbox#pay}}
+
+\end{document}

@@ -1,0 +1,124 @@
+%% Positive test fixture: minimal LaTeX2e kernel ONLY (no xcolor, no hyperref, no qrcode).
+\documentclass{article}
+\usepackage{paymos}
+
+\begin{document}
+
+%% Verify setup defaults, currency fallback, and overrides
+\paymossetup{theme=light, currency=EUR, qr=true, qrheight=2.2cm, label={Pay with Paymos}}
+
+%% Default currency fallback when {} is passed
+Default fallback: \paymosamount{49.00}{} and \paymosamount{0.00}{}.
+
+%% All 4 zero-decimal fiat currencies
+Zero-dec:
+\paymosamount{0}{JPY},
+\paymosamount{15000}{JPY},
+\paymosamount{45000}{KRW},
+\paymosamount{500000}{VND},
+\paymosamount{9900}{CLP}.
+
+%% Both 3-decimal fiat currencies
+Three-dec:
+\paymosamount{12}{BHD},
+\paymosamount{12.3}{BHD},
+\paymosamount{12.345}{KWD},
+\paymosamount{0.001}{KWD}.
+
+%% All 39 two-decimal fiat currencies
+Two-dec fiat:
+\paymosamount{250.00}{USD},
+\paymosamount{199.95}{EUR},
+\paymosamount{100.5}{GBP},
+\paymosamount{80}{CHF},
+\paymosamount{0.00}{CAD},
+\paymosamount{10.10}{AUD},
+\paymosamount{10.10}{NZD},
+\paymosamount{10.10}{PLN},
+\paymosamount{10.10}{CZK},
+\paymosamount{10.10}{DKK},
+\paymosamount{10.10}{SEK},
+\paymosamount{10.10}{NOK},
+\paymosamount{10.10}{HUF},
+\paymosamount{10.10}{RUB},
+\paymosamount{10.10}{UAH},
+\paymosamount{10.10}{GEL},
+\paymosamount{10.10}{CNY},
+\paymosamount{10.10}{HKD},
+\paymosamount{10.10}{INR},
+\paymosamount{10.10}{IDR},
+\paymosamount{10.10}{MYR},
+\paymosamount{10.10}{PHP},
+\paymosamount{10.10}{THB},
+\paymosamount{10.10}{PKR},
+\paymosamount{10.10}{SGD},
+\paymosamount{10.10}{BRL},
+\paymosamount{10.10}{MXN},
+\paymosamount{10.10}{ARS},
+\paymosamount{10.10}{TRY},
+\paymosamount{10.10}{AED},
+\paymosamount{10.10}{ILS},
+\paymosamount{10.10}{NGN},
+\paymosamount{10.10}{ZAR},
+\paymosamount{10.10}{BDT},
+\paymosamount{10.10}{BMD},
+\paymosamount{10.10}{LKR},
+\paymosamount{10.10}{MMK},
+\paymosamount{10.10}{SAR},
+\paymosamount{10.10}{TWD}.
+
+%% All 5 crypto settlement assets (4 stablecoins at 2 dec + gold-backed XAUT at 6 dec)
+Crypto amounts:
+\paymosamount{100.00}{USDT},
+\paymosamount{50.5}{USDC},
+\paymosamount{25}{USD1},
+\paymosamount{10.25}{DAI},
+\paymosamount{0.125000}{XAUT},
+\paymosamount{1.5}{XAUT},
+\paymosamount{0.000001}{XAUT}.
+
+%% All 5 standalone badges + badges across all 13 mainnet networks + Merchant API aliases
+Standalone badges:
+\paymosbadge{USDT}
+\paymosbadge{USDC}
+\paymosbadge{USD1}
+\paymosbadge{DAI}
+\paymosbadge{XAUT}
+
+Network badges (all 13 networks + API codes):
+\paymosbadge{USDT}[tron]
+\paymosbadge{USDT}[TRC20]
+\paymosbadge{USDT}[ETHEREUM]
+\paymosbadge{USDT}[ERC20]
+\paymosbadge{USDT}[bsc]
+\paymosbadge{USDT}[BEP20]
+\paymosbadge{USDT}[BNB]
+\paymosbadge{USDT}[BNB Smart Chain]
+\paymosbadge{USDC}[Polygon]
+\paymosbadge{USDC}[Arbitrum]
+\paymosbadge{USDC}[Optimism]
+\paymosbadge{USDC}[Base]
+\paymosbadge{USDT}[TON]
+\paymosbadge{USDT}[Avalanche]
+\paymosbadge{USDT}[AVAX]
+\paymosbadge{USD1}[Solana]
+\paymosbadge{USD1}[SOL]
+\paymosbadge{USDT}[NEAR]
+\paymosbadge{USDT}[Plasma]
+\paymosbadge{USDC}[Sui]
+\paymosbadge{DAI}[ERC20]
+\paymosbadge{XAUT}[ERC20]
+
+%% Links without hyperref (graceful breakable monospace fallback, including %20, %3A, #fragment)
+Default link: \paymoslink{https://paymos.io/docs/overview}
+
+Percent link: \paymoslink[Pay Order 42]{https://checkout.paymos.io/invoice/inv_01JXYZ?memo=Order%2042&returnUrl=https%3A%2F%2Fshop.example.com}
+
+Fragment link: \paymoslink[Pay Section]{https://checkout.paymos.io/invoice/inv_01JXYZ#pay}
+
+%% Payment boxes without xcolor/hyperref/qrcode (using default EUR fallback & canonical invoice URL)
+\paymospaymentbox[token=USDT, network=TRC20]{INV#2026-0001_LONG-REFERENCE-123456}{250.00}{}{https://checkout.paymos.io/invoice/inv_01JXYZ?memo=Order%2042#pay}
+
+\paymospaymentbox[theme=dark, width=9cm, qr=false]{INV-2026-0002}{15000}{JPY}{https://checkout.paymos.io/invoice/inv_demo_01}
+
+\end{document}

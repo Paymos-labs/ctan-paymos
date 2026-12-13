@@ -1,0 +1,15 @@
+# LaTeX build intermediates
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.xdv
+
+# Python / pytest artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/build/

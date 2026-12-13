@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  latex-and-ctan-check:
+    name: TeX Live (pdfLaTeX + LuaLaTeX + XeLaTeX) & CTAN Package Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: python -m pip install --upgrade pytest
+
+      - name: Install TeX Live (pdfLaTeX, LuaLaTeX, XeLaTeX, optional packages)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-latex-base \
+            texlive-latex-recommended \
+            texlive-latex-extra \
+            texlive-plain-generic \
+            texlive-luatex \
+            texlive-xetex \
+            texlive-fonts-recommended \
+            lmodern
+
+      - name: Verify paymos.tex compiles cleanly with pdfLaTeX (isolated output, three passes)
+        run: |
+          mkdir -p /tmp/pdflatex-check
+          pdflatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/pdflatex-check paymos.tex
+          pdflatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/pdflatex-check paymos.tex
+          pdflatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/pdflatex-check paymos.tex
+          test -s /tmp/pdflatex-check/paymos.pdf
+
+      - name: Verify paymos.tex compiles cleanly with LuaLaTeX (isolated output, three passes)
+        run: |
+          mkdir -p /tmp/lualatex-check
+          lualatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/lualatex-check paymos.tex
+          lualatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/lualatex-check paymos.tex
+          lualatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/lualatex-check paymos.tex
+          test -s /tmp/lualatex-check/paymos.pdf
+
+      - name: Verify paymos.tex compiles cleanly with XeLaTeX (isolated output, three passes)
+        run: |
+          mkdir -p /tmp/xelatex-check
+          xelatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/xelatex-check paymos.tex
+          xelatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/xelatex-check paymos.tex
+          xelatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/xelatex-check paymos.tex
+          test -s /tmp/xelatex-check/paymos.pdf
+
+      - name: Verify deterministic CTAN archive build
+        run: |
+          python scripts/build_ctan_zip.py --output /tmp/paymos-ci-1.zip
+          python scripts/build_ctan_zip.py --output /tmp/paymos-ci-2.zip
+          cmp -s /tmp/paymos-ci-1.zip /tmp/paymos-ci-2.zip
+          if [ -f dist/paymos.zip ]; then
+            cmp -s /tmp/paymos-ci-1.zip dist/paymos.zip
+          fi
+          python -c "import zipfile; z = zipfile.ZipFile('/tmp/paymos-ci-1.zip'); print('\n'.join(z.namelist()))"
+
+      - name: Run full pytest + positive/negative LaTeX compilation test suite
+        run: pytest -v tests/test_ctan_package.py

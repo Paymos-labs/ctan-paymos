@@ -1,0 +1,20 @@
+%% Positive test fixture: paymos loaded AFTER xcolor, qrcode, and hyperref with package load options.
+\documentclass{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{qrcode}
+\usepackage{hyperref}
+\usepackage[theme=dark, qr=true, qrheight=2.0cm, currency=EUR, token=USDT, network=TON]{paymos}
+
+\begin{document}
+
+%% Uses global package options (theme=dark, currency=EUR, token=USDT, network=TON, qrheight=2.0cm)
+\paymospaymentbox{INV-OPT-001}{499.00}{}{https://checkout.paymos.io/invoice/inv_opt_001}
+
+%% Local box option override (theme=light, width=0.85\linewidth) must not leak globally
+\paymospaymentbox[theme=light, width=0.85\linewidth, token=XAUT, network=ERC20, qr=false]{INV-OPT-002}{0.050000}{XAUT}{https://checkout.paymos.io/invoice/inv_opt_002}
+
+%% Subsequent inline badge and amount still use dark theme and EUR default from package load options
+Dark inline badge: \paymosbadge{USDT}[TON] and \paymosbadge{XAUT}[ERC20]; fallback amount: \paymosamount{19.99}{}.
+
+\end{document}

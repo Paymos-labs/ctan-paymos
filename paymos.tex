@@ -1,0 +1,414 @@
+%%
+%% This is file `paymos.tex'.
+%%
+%% Documentation and visual showcase for the `paymos` LaTeX2e package.
+%%
+%% Copyright (C) 2026 Paymos Labs
+%% Maintainer: Paymos Labs <alex@paymos.io>
+%% Support:    support@paymos.io
+%% Home page:  https://paymos.io
+%% Repository: https://github.com/Paymos-labs/ctan-paymos
+%%
+%% This work may be distributed and/or modified under the conditions of
+%% the LaTeX Project Public License (LPPL), either version 1.3c of this
+%% license or (at your option) any later version. The latest version of
+%% this license is in:
+%%   https://www.latex-project.org/lppl.txt
+%% and version 1.3c or later is part of all distributions of LaTeX
+%% version 2008 or later.
+%%
+%% This work has the LPPL maintenance status `maintained'.
+%%
+%% The Current Maintainer of this work is Paymos Labs <alex@paymos.io>.
+%%
+%% This work consists of the files README.md, LICENSE, CHANGELOG.md,
+%% paymos.sty, and paymos.tex, and the derived file paymos.pdf.
+%%
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\fi
+
+\usepackage[margin=2.2cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{qrcode}
+\usepackage{fancyhdr}
+\usepackage{paymos}
+\usepackage[
+  colorlinks=true,
+  linkcolor=paymosOrangeDark,
+  urlcolor=paymosOrangeDark,
+  pdftitle={The paymos LaTeX2e Package (v1.0.0)},
+  pdfauthor={Alex Volkov, Paymos Labs},
+  pdfsubject={Paymos crypto invoice payment blocks, validated amounts, and badges for LaTeX2e},
+  pdfkeywords={LaTeX, CTAN, Paymos, crypto invoice, USDT, USDC, USD1, DAI, XAUT, QR code}
+]{hyperref}
+
+\definecolor{docCodeBg}{HTML}{F3F4F6}
+\definecolor{docCodeBorder}{HTML}{E5E7EB}
+\definecolor{docMuted}{HTML}{4B5563}
+\definecolor{docHeading}{HTML}{111827}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\textcolor{docMuted}{The \texttt{paymos} Package --- v1.0.0}}
+\fancyhead[R]{\sffamily\footnotesize\textcolor{docMuted}{Paymos Labs (\href{https://paymos.io}{paymos.io})}}
+\fancyfoot[C]{\sffamily\footnotesize\textcolor{docMuted}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\newcommand{\cmd}[1]{\texttt{\textbackslash #1}}
+\newcommand{\opt}[1]{\texttt{#1}}
+\newcommand{\checkyes}{\textcolor{paymosOrangeDark}{\textbf{Yes}}}
+\newcommand{\checkno}{\textcolor{docMuted}{---}}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Title Banner
+%% -------------------------------------------------------------------------
+\thispagestyle{plain}
+\noindent
+\begingroup
+\setlength{\fboxsep}{0pt}%
+\setlength{\fboxrule}{0.6pt}%
+\fcolorbox{paymosLightBorder}{paymosLightBg}{%
+  \begin{minipage}{\dimexpr\linewidth-1.2pt\relax}%
+    \noindent\textcolor{paymosOrange}{\rule{\linewidth}{4pt}}\par\nointerlineskip
+    \vspace{14pt}%
+    \noindent\hspace{16pt}%
+    \begin{minipage}{\dimexpr\linewidth-32pt\relax}%
+      {\setlength{\fboxsep}{2.5pt}\colorbox{paymosOrange}{\sffamily\footnotesize\bfseries\textcolor{white}{~PAYMOS~}}}
+      \hspace{0.5em}{\sffamily\footnotesize\bfseries\textcolor{docMuted}{OFFICIAL LATEX2E PACKAGE FOR CTAN}}\par
+      \vspace{8pt}%
+      {\sffamily\LARGE\bfseries\textcolor{docHeading}{The \texttt{paymos} Package}}\par
+      \vspace{4pt}%
+      {\large\textcolor{docMuted}{Validated crypto invoice payment blocks, currency amounts, asset badges, and HTTPS checkout links}}\par
+      \vspace{10pt}%
+      {\footnotesize\sffamily\color{docMuted}%
+        \textbf{Version:} 1.0.0 (2026/12/13) \quad\textbar\quad
+        \textbf{License:} LPPL 1.3c \quad\textbar\quad
+        \textbf{Maintainer:} Paymos Labs / Alex Volkov (\href{mailto:alex@paymos.io}{alex@paymos.io})\par
+        \textbf{Home page:} \href{https://paymos.io}{https://paymos.io} \quad\textbar\quad
+        \textbf{Repository:} \href{https://github.com/Paymos-labs/ctan-paymos}{https://github.com/Paymos-labs/ctan-paymos}\par
+      }%
+    \end{minipage}%
+    \hspace{16pt}\par\vspace{14pt}%
+  \end{minipage}%
+}%
+\endgroup
+
+\vspace{1em}
+\tableofcontents
+\vspace{0.8em}
+
+%% -------------------------------------------------------------------------
+\section{Overview}
+%% -------------------------------------------------------------------------
+
+The \texttt{paymos} package provides commercial-invoice-ready \LaTeX2e{} macros for \href{https://paymos.io}{Paymos}, a custodial crypto payment processor accepting \textbf{4 stablecoins} (\texttt{USDT}, \texttt{USDC}, \texttt{USD1}, \texttt{DAI}) and \textbf{1 gold-backed real-world asset} (\texttt{XAUT}) across \textbf{13 mainnet deposit networks} (\textbf{11 networks for withdrawals}; \texttt{NEAR} and \texttt{Sui} are deposit-only) with invoice pricing in \textbf{45 ISO~4217 fiat currencies}.
+
+Every macro validates its arguments strictly at compile time and fails closed with a descriptive \cmd{PackageError\{paymos\}} before a broken or malformed invoice PDF can be produced:
+\begin{itemize}
+  \item \textbf{Zero mandatory external dependencies:} Built solely on the standard \LaTeX2e{} kernel ($\ge\,$2022-06-01, \texttt{expl3}/\texttt{l3keys}/\cmd{ProcessKeyOptions}). Compiles cleanly under \texttt{pdflatex}, \texttt{lualatex}, and \texttt{xelatex}.
+  \item \textbf{Load-order-independent optional integrations:} Automatically detects \texttt{xcolor} (light and dark brand themes plus gold-accented \texttt{XAUT} badges), \texttt{hyperref} (clickable PDF checkout links and clickable QR codes), and \texttt{qrcode} (clamped vector QR codes on a white quiet-zone pad), whether loaded before or after \texttt{paymos}.
+  \item \textbf{Canonical Paymos validation:} Enforces exact decimal precision across all 45 ISO~4217 fiat currencies and 5 crypto settlement assets, accepts both human network names and Paymos Merchant API network codes (\texttt{TRC20}, \texttt{ERC20}, \texttt{BEP20}, \texttt{AVAX}, \texttt{SOL}), validates token-to-network compatibility, and handles RFC~3986 percent-encoded (\texttt{\%20}, \texttt{\%3A}) and \texttt{\#fragment} HTTPS URLs verbatim without escaping hazards.
+\end{itemize}
+
+\textbf{Platform fee summary:} Standard incoming processing is \textbf{1.0\%} per settled incoming transfer (rounded down to the asset's smallest unit, never up; configurable 0--100\% pass-through to the payer). High-volume merchants may qualify for a reduced rate of \textbf{0.3\%} on request. Withdrawals carry \textbf{0\%} Paymos withdrawal commission (only the route's disclosed, subsidised network fee applies), with no setup fees, no monthly fees, no rolling reserves, and no forced asset conversion. See \href{https://paymos.io/pricing}{https://paymos.io/pricing}.
+
+%% -------------------------------------------------------------------------
+\section{Installation \& Quick Start}
+%% -------------------------------------------------------------------------
+
+\subsection{Installation}
+
+\begin{enumerate}
+  \item \textbf{Via TeX Live / MiKTeX:} Install \texttt{paymos} through your distribution's package manager (for example, \texttt{tlmgr install paymos}).
+  \item \textbf{Manual TDS installation:} Place \texttt{paymos.sty} in \nolinkurl{texmf-local/tex/latex/paymos/} (or alongside your main \texttt{.tex} file) and run \texttt{mktexlsr} or \texttt{texhash}.
+\end{enumerate}
+
+\subsection{Minimal Usage (Kernel Only)}
+
+No optional packages are required. In a minimal \LaTeX2e{} document, \texttt{paymos} produces clean monochrome framed badges, validated amounts, breakable monospace URLs, and framed payment blocks:
+
+\begin{quote}\footnotesize
+\begin{verbatim}
+\documentclass{article}
+\usepackage{paymos}
+\begin{document}
+Due: \paymosamount{250.00}{USD} via \paymosbadge{USDT}[TRC20].
+\paymospaymentbox{INV-2026-0042}{250.00}{USD}%
+  {https://checkout.paymos.io/invoice/inv_01JXYZ}
+\end{document}
+\end{verbatim}
+\end{quote}
+
+\subsection{Full-Featured Invoice Setup}
+
+Load any combination of \texttt{xcolor}, \texttt{qrcode}, and \texttt{hyperref} in any order to unlock themed invoice cards, vector QR codes, and clickable PDF hyperlinks:
+
+\begin{quote}\footnotesize
+\begin{verbatim}
+\documentclass{article}
+\usepackage{xcolor}
+\usepackage{qrcode}
+\usepackage{paymos}
+\usepackage{hyperref}
+
+\paymossetup{
+  theme=light,
+  currency=EUR,
+  qr=true,
+  qrheight=2.2cm,
+  label={Pay invoice with crypto via Paymos}
+}
+\end{verbatim}
+\end{quote}
+
+%% -------------------------------------------------------------------------
+\section{Configuration (\cmd{paymossetup} \& Package Options)}
+%% -------------------------------------------------------------------------
+
+All configuration keys can be passed either as package load options (\cmd{usepackage[theme=dark, qr=false]\{paymos\}}), globally via \cmd{paymossetup\{...\}}, or locally as the optional first argument of \cmd{paymospaymentbox[...]} (scoped strictly to that single box). Dimensions (\opt{qrheight}, \opt{width}) are validated eagerly and fail closed with \cmd{PackageError\{paymos\}} on malformed units or out-of-range values.
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{} >{\ttfamily}l >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{7.1cm} @{}}
+\toprule
+\normalfont\textbf{Key} & \textbf{Allowed Values} & \textbf{Default} & \textbf{Description} \\
+\midrule
+theme    & \opt{light} \textbar{} \opt{dark} & \opt{light} & Color palette for boxes, badges, and links. \\
+label    & Non-empty text & \emph{Pay with crypto via Paymos} & Default CTA text for \cmd{paymoslink} and boxes. \\
+currency & 45 fiat + 5 crypto (or empty) & \opt{USD} & Default currency used when \cmd{paymosamount} or \cmd{paymospaymentbox} receives empty \texttt{\{\}}. \\
+token    & 5 Paymos assets (or empty) & \emph{empty} & Optional preferred asset badge on boxes. \\
+network  & 13 networks / API codes (or empty) & \emph{empty} & Optional preferred network (checked vs.\ \opt{token}). \\
+qr       & \opt{true} \textbar{} \opt{false} & \opt{true} & Render QR code when \texttt{qrcode} is loaded. \\
+qrheight & Positive TeX dimension & \opt{2.2cm} & Side length of QR matrix (clamped to box body width). \\
+width    & TeX dimension ($>\,2\,\mathrm{cm}$) & \cmd{linewidth} & Outer frame width of \cmd{paymospaymentbox}. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% -------------------------------------------------------------------------
+\section{Public Command Reference}
+%% -------------------------------------------------------------------------
+
+\subsection{\cmd{paymosamount}}
+
+\textbf{Syntax:} \cmd{paymosamount}\{\textit{amount}\}\{\textit{currency}\}
+
+Validates \textit{currency} against Paymos's 45 uppercase ISO~4217 fiat codes and 5 uppercase crypto settlement assets. Passing an empty currency argument \texttt{\{\}} falls back to the default configured via \cmd{paymossetup\{currency=...\}} (raising \cmd{PackageError\{paymos\}} if no default is set). Checks that \textit{amount} is a non-negative ASCII number (up to 12 integer digits, no leading zeros other than \texttt{0} itself) with no more fractional digits than permitted for that currency (\texttt{0}, \texttt{2}, \texttt{3}, or \texttt{6}). Renders \textit{amount}~\textit{currency} inside an unbreakable \cmd{mbox}.
+
+\subsection{\cmd{paymosbadge}}
+
+\textbf{Syntax:} \cmd{paymosbadge}\{\textit{token}\}[\textit{network}]
+
+Validates \textit{token} against the 5 Paymos assets (\texttt{USDT}, \texttt{USDC}, \texttt{USD1}, \texttt{DAI}, \texttt{XAUT}). If the optional [\textit{network}] argument is given, validates it case-insensitively against Paymos's 13 mainnet deposit networks---accepting both display names and official Merchant API codes (\texttt{TRC20}, \texttt{ERC20}, \texttt{BEP20}, \texttt{BNB}, \texttt{BNB Smart Chain}, \texttt{AVAX}, \texttt{SOL})---normalizes it to its canonical display name, and verifies that \textit{token} is accepted on that network. Passing \cmd{paymosbadge\{XAUT\}[Tron]} halts with \cmd{PackageError\{paymos\}} because \texttt{XAUT} is accepted only on \texttt{Ethereum}. Gold-backed \texttt{XAUT} automatically receives a distinct gold-toned badge palette when \texttt{xcolor} is loaded.
+
+\subsection{\cmd{paymoslink}}
+
+\textbf{Syntax:} \cmd{paymoslink}[\textit{label}]\{\textit{url}\}
+
+Captures \textit{url} with normalized catcodes so RFC~3986 percent-encoding (\texttt{\%20}, \texttt{\%3A}) and URL fragments (\texttt{\#pay}) work verbatim without TeX comment truncation or parameter doubling. Strictly validates lowercase \texttt{https://}, a valid multi-label hostname, optional TCP port \texttt{1--65535}, zero spaces/control/unsafe characters, and zero embedded Paymos secret, payout, or webhook signing keys (\texttt{sk\_*}, \texttt{rk\_*}, \texttt{rs\_*}, \texttt{whsec\_*}). When \texttt{hyperref} is loaded, renders a clickable hyperlink; otherwise prints the bold label followed by the breakable monospace URL in parentheses.
+
+\subsection{\cmd{paymospaymentbox}}
+
+\textbf{Syntax:} \cmd{paymospaymentbox}[\textit{options}]\{\textit{invoice-id}\}\{\textit{amount}\}\{\textit{currency}\}\{\textit{checkout-url}\}
+
+Renders a complete commercial-invoice payment card. Captures \textit{invoice-id} and \textit{checkout-url} with normalized catcodes, enforcing a non-blank printable-ASCII \textit{invoice-id} (with automatic line wrapping on \texttt{-}, \texttt{\_}, \texttt{/}, and \texttt{.}), a strictly positive ($>\,0$) \textit{amount} matching \textit{currency} precision (supporting empty \texttt{\{\}} currency fallback), and a validated \texttt{https://} \textit{checkout-url}. When \texttt{qrcode} is loaded and \opt{qr=true}, embeds a clamped vector QR code (error correction level~M, clickable when \texttt{hyperref} is loaded) inside a white quiet-zone box so scanners read reliably on both light and dark cards.
+
+%% -------------------------------------------------------------------------
+\section{Live Rendered Examples}
+%% -------------------------------------------------------------------------
+
+\subsection{Light-Theme Commercial Invoice Payment Box (with QR Code)}
+
+\paymospaymentbox[
+  theme=light,
+  token=USDT,
+  network=TRC20,
+  label={Open Paymos Hosted Checkout}
+]{INV-2026-0042}{250.00}{USD}{https://checkout.paymos.io/invoice/inv_01JXYZ20260042}
+
+\subsection{Dark-Theme Invoice Payment Box (with White QR Quiet Zone)}
+
+\paymospaymentbox[
+  theme=dark,
+  token=USDC,
+  network=Arbitrum,
+  qrheight=2.1cm,
+  label={Pay EUR Invoice via Paymos}
+]{INV-2026-0089}{199.95}{EUR}{https://checkout.paymos.io/invoice/inv_01JXYZ20260089?memo=Order%2089#pay}
+
+\subsection{Gold-Backed \texttt{XAUT} Payment Box (6 Decimals, \opt{qr=false})}
+
+\paymospaymentbox[
+  theme=light,
+  token=XAUT,
+  network=ERC20,
+  qr=false,
+  label={Settle in Gold-Backed XAUT}
+]{INV-XAUT-2026-07}{0.125000}{XAUT}{https://checkout.paymos.io/invoice/inv_xaut_2026_07}
+
+\subsection{Inline Amounts, Asset Badges, and HTTPS Links}
+
+\textbf{Validated amounts across all four precision tiers (including default currency fallback):}
+\begin{itemize}
+  \item Zero-decimal fiat: \paymosamount{15000}{JPY}, \paymosamount{45000}{KRW}, \paymosamount{500000}{VND}, \paymosamount{9900}{CLP}.
+  \item Two-decimal fiat: \paymosamount{1250.00}{USD}, \paymosamount{89.50}{EUR}, \paymosamount{420.00}{GBP}, default fallback \paymosamount{49.00}{}.
+  \item Two-decimal stablecoins: \paymosamount{350.25}{USDT}, \paymosamount{0.00}{USDC}, \paymosamount{100.00}{USD1}, \paymosamount{75.50}{DAI}.
+  \item Three-decimal fiat: \paymosamount{12.345}{KWD}, \paymosamount{7.500}{BHD}.
+  \item Six-decimal gold-backed asset: \paymosamount{0.084250}{XAUT}.
+\end{itemize}
+
+\textbf{Asset and network badges (human names and Merchant API codes):}
+\par\vspace{0.25em}
+\begin{flushleft}
+\paymosbadge{USDT}\space
+\paymosbadge{USDC}\space
+\paymosbadge{USD1}\space
+\paymosbadge{DAI}\space
+\paymosbadge{XAUT}
+\\[0.5em]
+\paymosbadge{USDT}[TRC20]\space
+\paymosbadge{USDT}[ERC20]\space
+\paymosbadge{USDC}[Base]\space
+\paymosbadge{USDC}[Arbitrum]\space
+\paymosbadge{USD1}[SOL]\space
+\paymosbadge{DAI}[Ethereum]\space
+\paymosbadge{XAUT}[Ethereum]
+\\[0.5em]
+\paymosbadge{USDT}[TON]\space
+\paymosbadge{USDT}[BEP20]\space
+\paymosbadge{USDC}[Polygon]\space
+\paymosbadge{USDC}[Optimism]\space
+\paymosbadge{USDT}[AVAX]\space
+\paymosbadge{USDT}[Plasma]\space
+\paymosbadge{USDT}[NEAR]\space
+\paymosbadge{USDC}[Sui]
+\end{flushleft}
+
+\vspace{0.5em}
+\textbf{Inline checkout links (including percent-encoding and fragments):}
+Default label: \paymoslink{https://paymos.io/docs/overview} \quad\textbar\quad
+Custom label: \paymoslink[Pay Invoice \#0042]{https://checkout.paymos.io/invoice/inv_01JXYZ20260042?memo=Order%2042#pay}
+
+%% -------------------------------------------------------------------------
+\section{Supported Assets, Networks, and Currencies}
+%% -------------------------------------------------------------------------
+
+\subsection{Five Crypto Assets Across 13 Mainnet Deposit Networks}
+
+Paymos settles in 4 stablecoins (\texttt{USDT}, \texttt{USDC}, \texttt{USD1}, \texttt{DAI}) and 1 gold-backed real-world asset (\texttt{XAUT}). Native gas coins (\texttt{BTC}, \texttt{ETH}, \texttt{BNB}, \texttt{TRX}, \texttt{POL}, \texttt{GRAM}, \texttt{AVAX}, \texttt{SOL}, \texttt{NEAR}, \texttt{SUI}, \texttt{XPL}) are not accepted. Deposits are supported on all 13 networks below; withdrawals are supported on 11 networks (\texttt{NEAR} and \texttt{Sui} are deposit-only).
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Network} & \textbf{API Code / Aliases} & \textbf{USDT} & \textbf{USDC} & \textbf{USD1} & \textbf{DAI} & \textbf{XAUT} & \textbf{Withdrawals} \\
+\midrule
+Tron       & \texttt{TRC20}                     & \checkyes & \checkno  & \checkno  & \checkno  & \checkno  & Yes \\
+Ethereum   & \texttt{ERC20}                     & \checkyes & \checkyes & \checkyes & \checkyes & \checkyes & Yes \\
+BSC        & \texttt{BEP20}, \texttt{BNB}       & \checkyes & \checkyes & \checkno  & \checkno  & \checkno  & Yes \\
+Polygon    & \texttt{POLYGON}                   & \checkyes & \checkyes & \checkno  & \checkno  & \checkno  & Yes \\
+Arbitrum   & \texttt{ARBITRUM}                  & \checkyes & \checkyes & \checkno  & \checkno  & \checkno  & Yes \\
+Optimism   & \texttt{OPTIMISM}                  & \checkyes & \checkyes & \checkno  & \checkno  & \checkno  & Yes \\
+Base       & \texttt{BASE}                      & \checkno  & \checkyes & \checkno  & \checkno  & \checkno  & Yes \\
+TON        & \texttt{TON}                       & \checkyes & \checkno  & \checkno  & \checkno  & \checkno  & Yes \\
+Avalanche  & \texttt{AVAX}                      & \checkyes & \checkyes & \checkno  & \checkno  & \checkno  & Yes \\
+Solana     & \texttt{SOL}                       & \checkyes & \checkyes & \checkyes & \checkno  & \checkno  & Yes \\
+NEAR       & \texttt{NEAR}                      & \checkyes & \checkyes & \checkno  & \checkno  & \checkno  & Deposit-only \\
+Plasma     & \texttt{PLASMA}                    & \checkyes & \checkno  & \checkno  & \checkno  & \checkno  & Yes \\
+Sui        & \texttt{SUI}                       & \checkno  & \checkyes & \checkno  & \checkno  & \checkno  & Deposit-only \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Complete 45 ISO~4217 Fiat Currencies \& 5 Crypto Assets}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{} l c >{\raggedright\arraybackslash}p{10.6cm} @{}}
+\toprule
+\textbf{Category} & \textbf{Max Decimals} & \textbf{Supported Uppercase Codes} \\
+\midrule
+Fiat (4) & 0 & \texttt{JPY}, \texttt{KRW}, \texttt{VND}, \texttt{CLP} \\[0.4em]
+Fiat (39) & 2 & \texttt{USD}, \texttt{EUR}, \texttt{GBP}, \texttt{CHF}, \texttt{CAD}, \texttt{AUD}, \texttt{NZD}, \texttt{PLN}, \texttt{CZK}, \texttt{DKK}, \texttt{SEK}, \texttt{NOK}, \texttt{HUF}, \texttt{RUB}, \texttt{UAH}, \texttt{GEL}, \texttt{CNY}, \texttt{HKD}, \texttt{INR}, \texttt{IDR}, \texttt{MYR}, \texttt{PHP}, \texttt{THB}, \texttt{PKR}, \texttt{SGD}, \texttt{BRL}, \texttt{MXN}, \texttt{ARS}, \texttt{TRY}, \texttt{AED}, \texttt{ILS}, \texttt{NGN}, \texttt{ZAR}, \texttt{BDT}, \texttt{BMD}, \texttt{LKR}, \texttt{MMK}, \texttt{SAR}, \texttt{TWD} \\[0.4em]
+Fiat (2) & 3 & \texttt{BHD}, \texttt{KWD} \\[0.4em]
+Stablecoins (4) & 2 & \texttt{USDT}, \texttt{USDC}, \texttt{USD1}, \texttt{DAI} \\[0.4em]
+Gold-backed (1) & 6 & \texttt{XAUT} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% -------------------------------------------------------------------------
+\section{Security, Validation \& Optional Package Interoperability}
+%% -------------------------------------------------------------------------
+
+\subsection{Compile-Time Fail-Closed Guarantees}
+
+Every invalid invocation below raises \cmd{PackageError\{paymos\}} immediately during \LaTeX{} compilation:
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}p{11.4cm} @{}}
+\toprule
+\textbf{Invalid Input Class} & \textbf{Rejected Examples} \\
+\midrule
+Unknown or lowercase currency & \cmd{paymosamount\{10.00\}\{XYZ\}}, \cmd{paymosamount\{10.00\}\{usd\}}, \cmd{paymosamount\{1\}\{BTC\}} \\
+Excess decimal precision & \cmd{paymosamount\{10.50\}\{JPY\}}, \cmd{paymosamount\{10.123\}\{USD\}}, \cmd{paymosamount\{10.1234567\}\{XAUT\}} \\
+Negative, zero box, or oversized & \cmd{paymosamount\{-10.00\}\{USD\}}, \cmd{paymospaymentbox\{INV-1\}\{0.00\}\{USD\}\{...\}}, $>12$ digits \\
+Unknown crypto asset or network & \cmd{paymosbadge\{BTC\}}, \cmd{paymosbadge\{USDT\}[UnknownNet]} \\
+Unsupported asset/network pair & \cmd{paymosbadge\{XAUT\}[Tron]}, \cmd{paymosbadge\{USDC\}[TRC20]}, \cmd{paymosbadge\{USDT\}[Base]} \\
+Insecure, invalid-port, or unsafe URL & \texttt{http://...}, \texttt{javascript:...}, \texttt{file:///...}, \texttt{data:...}, userinfo, port \texttt{0}/\texttt{65536}, spaces \\
+Leaked Paymos secret key in URL & Any URL containing \texttt{sk\_live\_}, \texttt{sk\_test\_}, \texttt{rk\_*}, \texttt{rs\_*}, or \texttt{whsec\_} \\
+Empty or non-ASCII invoice ID & Empty \texttt{\{\}}, whitespace-only, or non-ASCII characters in \textit{invoice-id} \\
+Invalid setup options or units & \opt{theme=neon}, \opt{qr=maybe}, \opt{qrheight=abc}, \opt{qrheight=0pt}, \opt{width=1cm} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Optional Package Behavior}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{} >{\ttfamily}l >{\raggedright\arraybackslash}p{6.4cm} >{\raggedright\arraybackslash}p{6.1cm} @{}}
+\toprule
+\normalfont\textbf{Optional Package} & \textbf{When Loaded (any order)} & \textbf{When Not Loaded} \\
+\midrule
+xcolor   & Paymos light/dark palette and gold \texttt{XAUT} badge & Clean framed monochrome \cmd{fbox} output \\
+hyperref & Clickable PDF links on labels and QR codes & Bold label + breakable monospace URL \\
+qrcode   & Clamped vector QR code (level~M) on white pad & Single-column payment card (no empty gap) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%% -------------------------------------------------------------------------
+\section{Support, Links \& License}
+%% -------------------------------------------------------------------------
+
+\begin{itemize}
+  \item \textbf{Paymos Home Page:} \href{https://paymos.io}{https://paymos.io}
+  \item \textbf{Developer Documentation:} \href{https://paymos.io/docs/overview}{https://paymos.io/docs/overview}
+  \item \textbf{Supported Currencies \& Networks:} \href{https://paymos.io/docs/supported-currencies}{https://paymos.io/docs/supported-currencies}
+  \item \textbf{Pricing:} \href{https://paymos.io/pricing}{https://paymos.io/pricing}
+  \item \textbf{Source Repository:} \href{https://github.com/Paymos-labs/ctan-paymos}{https://github.com/Paymos-labs/ctan-paymos}
+  \item \textbf{Merchant Support:} \href{mailto:support@paymos.io}{support@paymos.io} \quad\textbar\quad
+        \textbf{Maintainer:} Paymos Labs / Alex Volkov (\href{mailto:alex@paymos.io}{alex@paymos.io})
+\end{itemize}
+
+\textbf{License:} Copyright \textcopyright{} 2026 Paymos Labs. This work may be distributed and/or modified under the conditions of the \textbf{LaTeX Project Public License (LPPL), version~1.3c} or later. See \texttt{LICENSE} for the complete license text.
+
+\end{document}
